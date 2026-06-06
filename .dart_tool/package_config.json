@@ -308,7 +308,7 @@
       "languageVersion": "3.4"
     },
     {
-      "name": "_flutterfire_internals",
+      "name": "flutterfire_internals",
       "rootUri": "../",
       "packageUri": "lib/",
       "languageVersion": "3.12"
