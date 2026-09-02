@@ -5,7 +5,6 @@
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
-import 'package:stack_trace/stack_trace.dart';
 
 /// Catches a [PlatformException] and returns an [Exception].
 ///
@@ -32,9 +31,11 @@ Never convertPlatformExceptionToFirebaseException(
 
 /// Converts a [PlatformException] into a [FirebaseException].
 ///
-/// A [PlatformException] can only be converted to a [FirebaseException] if the
-/// `details` of the exception exist. Firebase returns specific codes and messages
-/// which can be converted into user friendly exceptions.
+/// Firebase returns specific codes and messages which can be converted into
+/// user friendly exceptions. Most native implementations carry them in the
+/// `details` of the exception, but a code sent as [PlatformException.code] is
+/// honoured as well: the Windows plugins report native Firebase codes that way,
+/// with no `details` payload at all.
 FirebaseException platformExceptionToFirebaseException(
   PlatformException platformException, {
   required String plugin,
@@ -50,8 +51,31 @@ FirebaseException platformExceptionToFirebaseException(
   String? code;
   String message = platformException.message ?? '';
 
-  code = details?['code'] as String?;
-  message = details?['message'] as String? ?? message;
+  if (details != null) {
+    code = details['code'] as String?;
+    message = details['message'] as String? ?? message;
+  } else if (rawDetails != null) {
+    message = rawDetails.toString();
+  } else if (platformException.code.isNotEmpty &&
+      platformException.code != plugin) {
+    // With no `details` payload at all, honour a code sent in the standard
+    // `PlatformException.code` field: the Windows plugins report native
+    // Firebase codes that way, because the Pigeon C++
+    // `FlutterError(code, message)` and `EventSink::Error(code, message)`
+    // overloads both send null details. Without this the code is lost and every
+    // such error surfaces as `unknown`.
+    //
+    // Normalised to the casing Firebase codes use, as
+    // `platformExceptionToFirebaseAuthException` already does for the same
+    // field, so that a native `UNKNOWN` or `PERMISSION_DENIED` does not leak
+    // through in a shape no caller can compare against.
+    //
+    // The plugin name itself is not a code - the Android and Windows Pigeon
+    // APIs send it in that field as a channel-level marker and carry the real
+    // code in `details` - so it is treated as absent rather than reported as
+    // `FirebaseException(code: 'firebase_database')`.
+    code = platformException.code.toLowerCase().replaceAll('_', '-');
+  }
 
   return FirebaseException(
     plugin: plugin,
@@ -69,18 +93,11 @@ extension EventChannelExtension on EventChannel {
   }) {
     final incomingStackTrace = StackTrace.current;
 
-    return receiveBroadcastStream(arguments).handleError((
-      Object error,
-      StackTrace stackTrace,
-    ) {
-      if (stackTrace == StackTrace.empty) {
-        return onError(error, incomingStackTrace);
-      }
-
-      return onError(
-        error,
-        Chain([Trace.from(stackTrace), Trace.from(incomingStackTrace)]),
-      );
+    return receiveBroadcastStream(arguments).handleError((Object error) {
+      // TODO(rrousselGit): use package:stack_trace to merge the error's StackTrace with "incomingStackTrace"
+      // This TODO assumes that EventChannel is updated to actually pass a StackTrace
+      // (as it currently only sends StackTrace.empty)
+      return onError(error, incomingStackTrace);
     });
   }
 }
