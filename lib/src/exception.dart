@@ -5,6 +5,7 @@
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
+import 'package:stack_trace/stack_trace.dart';
 
 /// Catches a [PlatformException] and returns an [Exception].
 ///
@@ -93,11 +94,14 @@ extension EventChannelExtension on EventChannel {
   }) {
     final incomingStackTrace = StackTrace.current;
 
-    return receiveBroadcastStream(arguments).handleError((Object error) {
-      // TODO(rrousselGit): use package:stack_trace to merge the error's StackTrace with "incomingStackTrace"
-      // This TODO assumes that EventChannel is updated to actually pass a StackTrace
-      // (as it currently only sends StackTrace.empty)
-      return onError(error, incomingStackTrace);
-    });
+    return receiveBroadcastStream(arguments).handleError(
+      (Object error, StackTrace stackTrace) => onError(
+        error,
+        Chain([
+          Trace.from(stackTrace),
+          Trace.from(incomingStackTrace),
+        ]),
+      ),
+    );
   }
 }

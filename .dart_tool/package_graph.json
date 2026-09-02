@@ -11,7 +11,8 @@
         "firebase_core",
         "firebase_core_platform_interface",
         "flutter",
-        "meta"
+        "meta",
+        "stack_trace"
       ],
       "devDependencies": [
         "flutter_test",
@@ -50,6 +51,13 @@
         "stream_channel",
         "test_api",
         "vector_math"
+      ]
+    },
+    {
+      "name": "stack_trace",
+      "version": "1.12.2",
+      "dependencies": [
+        "path"
       ]
     },
     {
@@ -218,13 +226,6 @@
       "name": "vector_math",
       "version": "2.4.2",
       "dependencies": []
-    },
-    {
-      "name": "stack_trace",
-      "version": "1.12.2",
-      "dependencies": [
-        "path"
-      ]
     },
     {
       "name": "clock",

@@ -19,6 +19,7 @@ dependencies:
   flutter:
     sdk: flutter
   meta: ^1.19.0
+  stack_trace: ^1.12.1
 
 dev_dependencies:
   flutter_test:
